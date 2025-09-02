@@ -1,16 +1,21 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { 
   MagnifyingGlassIcon,
   EyeIcon,
   ClockIcon,
-  UserIcon
+  UserIcon,
+  ClipboardDocumentListIcon,
+  CalendarIcon,
+  InformationCircleIcon
 } from '@heroicons/react/24/outline';
 import { auditsApi, utilisateursApi } from '@/services/api';
 import { JournalAudit, Utilisateur } from '@/types';
 import { formatDateTime, truncateText } from '@/utils';
 import Layout from '@/components/Layout';
+import ProtectedRoute from '@/components/ProtectedRoute';
+import PdfExport from '@/components/PdfExport';
 import toast from 'react-hot-toast';
 
 export default function AuditPage() {
@@ -19,6 +24,7 @@ export default function AuditPage() {
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
   const [filterUtilisateur, setFilterUtilisateur] = useState('ALL');
+  const contentRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     fetchData();
@@ -30,25 +36,26 @@ export default function AuditPage() {
         auditsApi.getAll(),
         utilisateursApi.getAll()
       ]);
-      setAudits(auditsResponse.data);
-      setUtilisateurs(utilisateursResponse.data);
-    } catch (error) {
-      toast.error('Erreur lors du chargement des données');
+      setAudits(auditsResponse.data || []);
+      setUtilisateurs(utilisateursResponse.data || []);
+    } catch (error: any) {
       console.error('Error fetching data:', error);
+      if (error.response?.status === 401) {
+        toast.error('Session expirée. Veuillez vous reconnecter.');
+      } else if (error.response?.status === 500) {
+        toast.error('Erreur serveur. Veuillez réessayer plus tard.');
+      } else {
+        toast.error('Erreur lors du chargement des données');
+      }
     } finally {
       setLoading(false);
     }
   };
 
-  const getUtilisateurName = (utilisateurId: string) => {
-    const utilisateur = utilisateurs.find(u => u.id === utilisateurId);
-    return utilisateur ? utilisateur.nomComplet : 'Utilisateur inconnu';
-  };
-
   const filteredAudits = audits.filter(audit => {
     const matchesSearch = audit.action.toLowerCase().includes(searchTerm.toLowerCase()) ||
                          audit.description?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-                         getUtilisateurName(audit.utilisateurId).toLowerCase().includes(searchTerm.toLowerCase());
+                         audit.utilisateur?.nomComplet.toLowerCase().includes(searchTerm.toLowerCase());
     const matchesUtilisateur = filterUtilisateur === 'ALL' || audit.utilisateurId === filterUtilisateur;
     return matchesSearch && matchesUtilisateur;
   });
@@ -58,157 +65,259 @@ export default function AuditPage() {
     new Date(b.dateAction).getTime() - new Date(a.dateAction).getTime()
   );
 
+  const getActionBadge = (action: string) => {
+    switch (action.toLowerCase()) {
+      case 'create':
+      case 'créer':
+        return 'smt-badge-success';
+      case 'update':
+      case 'modifier':
+        return 'smt-badge-info';
+      case 'delete':
+      case 'supprimer':
+        return 'smt-badge-error';
+      case 'login':
+      case 'connexion':
+        return 'smt-badge-warning';
+      default:
+        return 'smt-badge-info';
+    }
+  };
+
   if (loading) {
     return (
-      <Layout>
-        <div className="flex items-center justify-center h-64">
-          <div className="animate-spin rounded-full h-32 w-32 border-b-2 border-primary-600"></div>
-        </div>
-      </Layout>
+      <ProtectedRoute>
+        <Layout>
+          <div className="flex items-center justify-center h-64">
+            <div className="animate-spin rounded-full h-32 w-32 border-b-2 border-red-600"></div>
+          </div>
+        </Layout>
+      </ProtectedRoute>
     );
   }
 
   return (
-    <Layout>
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="sm:flex sm:items-center">
-          <div className="sm:flex-auto">
-            <h1 className="text-3xl font-bold text-gray-900">Journal d'Audit</h1>
-            <p className="mt-2 text-gray-700">
-              Historique des actions effectuées dans le système
-            </p>
+    <ProtectedRoute>
+      <Layout>
+        <div className="space-y-6">
+          {/* Header */}
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <h1 className="smt-header-title">Journal d'Audit</h1>
+              <p className="smt-header-subtitle">
+                Historique des actions effectuées dans le système SMT
+              </p>
+            </div>
+            <div className="mt-4 sm:mt-0">
+              <PdfExport
+                title="Journal d'Audit SMT"
+                contentRef={contentRef}
+                filename="journal_audit_smt"
+              />
+            </div>
           </div>
-        </div>
 
-        {/* Summary Card */}
-        <div className="mt-8">
-          <div className="bg-white rounded-lg shadow-md p-6">
-            <div className="flex items-center">
-              <ClockIcon className="h-8 w-8 text-primary-600 mr-4" />
-              <div>
-                <h3 className="text-lg font-semibold text-gray-900">Total Actions</h3>
-                <p className="text-2xl font-bold text-primary-600">{sortedAudits.length}</p>
+          {/* Statistiques */}
+          <div className="grid grid-cols-1 gap-6 sm:grid-cols-3">
+            <div className="smt-stat-card">
+              <div className="flex items-center">
+                <div className="flex-shrink-0">
+                  <div className="h-12 w-12 rounded-lg bg-indigo-100 flex items-center justify-center">
+                    <ClipboardDocumentListIcon className="h-6 w-6 text-indigo-600" />
+                  </div>
+                </div>
+                <div className="ml-4 flex-1">
+                  <p className="smt-stat-label">Total Actions</p>
+                  <p className="smt-stat-value">{sortedAudits.length}</p>
+                  <div className="flex items-center mt-1">
+                    <span className="smt-stat-change smt-stat-change-positive">
+                      Journal complet
+                    </span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div className="smt-stat-card">
+              <div className="flex items-center">
+                <div className="flex-shrink-0">
+                  <div className="h-12 w-12 rounded-lg bg-green-100 flex items-center justify-center">
+                    <UserIcon className="h-6 w-6 text-green-600" />
+                  </div>
+                </div>
+                <div className="ml-4 flex-1">
+                  <p className="smt-stat-label">Utilisateurs Actifs</p>
+                  <p className="smt-stat-value">
+                    {new Set(sortedAudits.map(a => a.utilisateurId)).size}
+                  </p>
+                  <div className="flex items-center mt-1">
+                    <span className="smt-stat-change smt-stat-change-positive">
+                      Utilisateurs uniques
+                    </span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div className="smt-stat-card">
+              <div className="flex items-center">
+                <div className="flex-shrink-0">
+                  <div className="h-12 w-12 rounded-lg bg-blue-100 flex items-center justify-center">
+                    <ClockIcon className="h-6 w-6 text-blue-600" />
+                  </div>
+                </div>
+                <div className="ml-4 flex-1">
+                  <p className="smt-stat-label">Dernière Action</p>
+                  <p className="text-sm font-semibold text-gray-900">
+                    {sortedAudits.length > 0 ? formatDateTime(sortedAudits[0].dateAction) : 'Aucune'}
+                  </p>
+                  <div className="flex items-center mt-1">
+                    <span className="smt-stat-change smt-stat-change-info">
+                      Activité récente
+                    </span>
+                  </div>
+                </div>
               </div>
             </div>
           </div>
-        </div>
 
-        {/* Filters */}
-        <div className="mt-8 flex flex-col sm:flex-row gap-4">
-          <div className="relative flex-1">
-            <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-              <MagnifyingGlassIcon className="h-5 w-5 text-gray-400" />
+          {/* Filtres et recherche */}
+          <div className="flex flex-col sm:flex-row gap-4">
+            <div className="relative flex-1">
+              <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                <MagnifyingGlassIcon className="h-5 w-5 text-gray-400" />
+              </div>
+              <input
+                type="text"
+                placeholder="Rechercher par action, description ou utilisateur..."
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                className="smt-input pl-10"
+              />
             </div>
-            <input
-              type="text"
-              placeholder="Rechercher par action, description ou utilisateur..."
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              className="input-field pl-10"
-            />
+            <select
+              value={filterUtilisateur}
+              onChange={(e) => setFilterUtilisateur(e.target.value)}
+              className="smt-select sm:w-48"
+            >
+              <option value="ALL">Tous les utilisateurs</option>
+              {utilisateurs.map((utilisateur) => (
+                <option key={utilisateur.id} value={utilisateur.id}>
+                  {utilisateur.nomComplet}
+                </option>
+              ))}
+            </select>
+            <div className="flex items-center space-x-2 text-sm text-gray-500 sm:ml-4">
+              <InformationCircleIcon className="h-5 w-5" />
+              <span>{filteredAudits.length} action(s) trouvée(s)</span>
+            </div>
           </div>
-          <select
-            value={filterUtilisateur}
-            onChange={(e) => setFilterUtilisateur(e.target.value)}
-            className="input-field sm:w-48"
-          >
-            <option value="ALL">Tous les utilisateurs</option>
-            {utilisateurs.map((utilisateur) => (
-              <option key={utilisateur.id} value={utilisateur.id}>
-                {utilisateur.nomComplet}
-              </option>
-            ))}
-          </select>
-        </div>
 
-        {/* Audit Log */}
-        <div className="mt-8 flow-root">
-          <div className="-mx-4 -my-2 overflow-x-auto sm:-mx-6 lg:-mx-8">
-            <div className="inline-block min-w-full py-2 align-middle sm:px-6 lg:px-8">
-              <div className="overflow-hidden shadow ring-1 ring-black ring-opacity-5 md:rounded-lg">
-                <table className="min-w-full divide-y divide-gray-300">
-                  <thead className="bg-gray-50">
+          {/* Tableau des audits */}
+          <div className="smt-card" ref={contentRef}>
+            <div className="smt-card-header">
+              <div className="flex items-center justify-between">
+                <div>
+                  <h3 className="smt-card-title">Historique des Actions</h3>
+                  <p className="smt-card-subtitle">
+                    Journal complet des activités du système
+                  </p>
+                </div>
+                <div className="flex items-center space-x-2">
+                  <ClockIcon className="h-5 w-5 text-gray-400" />
+                  <span className="text-sm text-gray-500">
+                    Trié par date (plus récent)
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            {sortedAudits.length === 0 ? (
+              <div className="text-center py-12">
+                <div className="mx-auto h-24 w-24 rounded-full bg-gray-100 flex items-center justify-center mb-4">
+                  <ClipboardDocumentListIcon className="h-12 w-12 text-gray-400" />
+                </div>
+                <h3 className="text-lg font-medium text-gray-900 mb-2">Aucune action trouvée</h3>
+                <p className="text-gray-500">
+                  {searchTerm || filterUtilisateur !== 'ALL'
+                    ? 'Aucune action ne correspond à vos critères de recherche'
+                    : 'Le journal d\'audit sera rempli au fur et à mesure des actions'
+                  }
+                </p>
+              </div>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="smt-table">
+                  <thead>
                     <tr>
-                      <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                        Action
-                      </th>
-                      <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                        Description
-                      </th>
-                      <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                        Utilisateur
-                      </th>
-                      <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                        Date
-                      </th>
-                      <th className="relative px-6 py-3">
-                        <span className="sr-only">Actions</span>
-                      </th>
+                      <th>Action</th>
+                      <th>Utilisateur</th>
+                      <th>Description</th>
+                      <th>Date</th>
+                      <th>Actions</th>
                     </tr>
                   </thead>
-                  <tbody className="bg-white divide-y divide-gray-200">
+                  <tbody>
                     {sortedAudits.map((audit) => (
                       <tr key={audit.id} className="hover:bg-gray-50">
-                        <td className="px-6 py-4 whitespace-nowrap">
-                          <div className="flex items-center">
-                            <div className="h-8 w-8 flex-shrink-0">
-                              <div className="h-8 w-8 rounded-full bg-primary-100 flex items-center justify-center">
-                                <span className="text-sm font-medium text-primary-600">
-                                  {audit.action.charAt(0).toUpperCase()}
-                                </span>
-                              </div>
-                            </div>
-                            <div className="ml-4">
-                              <div className="text-sm font-medium text-gray-900">
-                                {audit.action}
-                              </div>
-                            </div>
+                        <td>
+                          <div className="flex items-center space-x-2">
+                            <span className={`smt-badge ${getActionBadge(audit.action)}`}>
+                              {audit.action}
+                            </span>
                           </div>
                         </td>
-                        <td className="px-6 py-4 text-sm text-gray-900">
-                          {audit.description ? truncateText(audit.description, 100) : '-'}
-                        </td>
-                        <td className="px-6 py-4 whitespace-nowrap">
-                          <div className="flex items-center">
-                            <div className="h-8 w-8 flex-shrink-0">
-                              <div className="h-8 w-8 rounded-full bg-secondary-100 flex items-center justify-center">
-                                <UserIcon className="h-4 w-4 text-secondary-600" />
-                              </div>
-                            </div>
-                            <div className="ml-4">
-                              <div className="text-sm font-medium text-gray-900">
-                                {getUtilisateurName(audit.utilisateurId)}
-                              </div>
-                            </div>
+                        <td>
+                          <div className="flex items-center space-x-2">
+                            <UserIcon className="h-4 w-4 text-gray-400" />
+                            <span className="text-sm text-gray-900">
+                              {audit.utilisateur?.nomComplet || 'Utilisateur inconnu'}
+                            </span>
                           </div>
                         </td>
-                        <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                          {formatDateTime(audit.dateAction)}
+                        <td>
+                          <div className="max-w-xs">
+                            <p className="text-sm text-gray-900 truncate">
+                              {audit.description || 'Aucune description'}
+                            </p>
+                            {audit.details && (
+                              <p className="text-xs text-gray-500 truncate">
+                                {truncateText(audit.details, 60)}
+                              </p>
+                            )}
+                          </div>
                         </td>
-                        <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
-                          <button
-                            onClick={() => window.location.href = `/audit/${audit.id}`}
-                            className="text-primary-600 hover:text-primary-900"
-                          >
-                            <EyeIcon className="h-4 w-4" />
-                          </button>
+                        <td>
+                          <div className="flex items-center space-x-2">
+                            <CalendarIcon className="h-4 w-4 text-gray-400" />
+                            <span className="text-sm text-gray-900">
+                              {formatDateTime(audit.dateAction)}
+                            </span>
+                          </div>
                         </td>
+                                                 <td>
+                           <div className="flex items-center space-x-1">
+                             <button
+                               className="smt-btn-action smt-btn-action-primary"
+                               title="Voir les détails"
+                               onClick={() => {
+                                 // Afficher les détails dans une modal ou une page dédiée
+                                 alert(`Détails de l'action:\n\nAction: ${audit.action}\nUtilisateur: ${audit.utilisateur?.nomComplet}\nDescription: ${audit.description}\nDétails: ${audit.details || 'Aucun détail'}\nDate: ${formatDateTime(audit.dateAction)}`);
+                               }}
+                             >
+                               <EyeIcon className="h-4 w-4" />
+                             </button>
+                           </div>
+                         </td>
                       </tr>
                     ))}
                   </tbody>
                 </table>
               </div>
-            </div>
+            )}
           </div>
         </div>
-
-        {sortedAudits.length === 0 && (
-          <div className="text-center py-12">
-            <ClockIcon className="h-12 w-12 mx-auto mb-4 text-gray-300" />
-            <p className="text-gray-500">Aucune action d'audit trouvée</p>
-          </div>
-        )}
-      </div>
-    </Layout>
+      </Layout>
+    </ProtectedRoute>
   );
 }

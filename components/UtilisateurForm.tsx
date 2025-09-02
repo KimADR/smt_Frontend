@@ -189,7 +189,7 @@ export default function UtilisateurForm({ utilisateur, isEditing = false }: Util
         </button>
         <button
           type="submit"
-          className="btn-primary"
+                          className="smt-btn-primary"
           disabled={loading}
         >
           {loading ? (

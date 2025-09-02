@@ -217,7 +217,7 @@ export default function MouvementForm({ mouvement, isEditing = false }: Mouvemen
         </button>
         <button
           type="submit"
-          className="btn-primary"
+                          className="smt-btn-primary"
           disabled={loading}
         >
           {loading ? (

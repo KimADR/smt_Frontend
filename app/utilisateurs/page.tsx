@@ -123,46 +123,43 @@ export default function UtilisateursPage() {
           {/* Header */}
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between">
             <div>
-              <h1 className="text-2xl font-bold text-gray-900">Utilisateurs</h1>
-              <p className="mt-1 text-sm text-gray-500">
+              <h1 className="smt-header-title">Utilisateurs</h1>
+              <p className="smt-header-subtitle">
                 Gestion des utilisateurs du système
               </p>
             </div>
             <div className="mt-4 sm:mt-0">
-              <Link href="/utilisateurs/nouveau" className="btn-primary flex items-center gap-2">
+              <Link href="/utilisateurs/nouveau" className="smt-btn-primary flex items-center gap-2">
                 <PlusIcon className="h-4 w-4" />
                 Nouvel Utilisateur
               </Link>
             </div>
           </div>
 
-          {/* Filters */}
-          <div className="bg-white rounded-lg shadow p-6">
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div className="relative">
-                <MagnifyingGlassIcon className="absolute left-3 top-1/2 transform -translate-y-1/2 h-5 w-5 text-gray-400" />
-                <input
-                  type="text"
-                  placeholder="Rechercher par nom, email ou téléphone..."
-                  value={searchTerm}
-                  onChange={(e) => setSearchTerm(e.target.value)}
-                  className="input-field pl-10"
-                />
+          {/* Filtres et recherche */}
+          <div className="flex flex-col sm:flex-row gap-4">
+            <div className="relative flex-1">
+              <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                <MagnifyingGlassIcon className="h-5 w-5 text-gray-400" />
               </div>
-              <div className="relative">
-                <FunnelIcon className="absolute left-3 top-1/2 transform -translate-y-1/2 h-5 w-5 text-gray-400" />
-                <select
-                  value={roleFilter}
-                  onChange={(e) => setRoleFilter(e.target.value)}
-                  className="input-field pl-10"
-                >
-                  <option value="all">Tous les rôles</option>
-                  <option value="ADMIN_FISCAL">Administrateur Fiscal</option>
-                  <option value="AGENT_FISCAL">Agent Fiscal</option>
-                  <option value="ENTREPRISE">Entreprise</option>
-                </select>
-              </div>
+              <input
+                type="text"
+                placeholder="Rechercher par nom, email ou téléphone..."
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                className="smt-input pl-10"
+              />
             </div>
+            <select
+              value={roleFilter}
+              onChange={(e) => setRoleFilter(e.target.value)}
+              className="smt-select sm:w-48"
+            >
+              <option value="all">Tous les rôles</option>
+              <option value="ADMIN_FISCAL">Administrateur Fiscal</option>
+              <option value="AGENT_FISCAL">Agent Fiscal</option>
+              <option value="ENTREPRISE">Entreprise</option>
+            </select>
           </div>
 
           {/* Results count */}
@@ -220,28 +217,31 @@ export default function UtilisateursPage() {
                       <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
                         {formatDate(utilisateur.dateCreation)}
                       </td>
-                      <td className="px-6 py-4 whitespace-nowrap text-sm font-medium">
-                        <div className="flex space-x-2">
-                          <button
-                            onClick={() => window.location.href = `/utilisateurs/${utilisateur.id}`}
-                            className="text-primary hover:text-primary/80"
-                          >
-                            <EyeIcon className="h-4 w-4" />
-                          </button>
-                          <button
-                            onClick={() => window.location.href = `/utilisateurs/${utilisateur.id}/edit`}
-                            className="text-secondary hover:text-secondary/80"
-                          >
-                            <PencilIcon className="h-4 w-4" />
-                          </button>
-                          <button
-                            onClick={() => handleDelete(utilisateur.id)}
-                            className="text-red-600 hover:text-red-800"
-                          >
-                            <TrashIcon className="h-4 w-4" />
-                          </button>
-                        </div>
-                      </td>
+                                             <td className="px-6 py-4 whitespace-nowrap text-sm font-medium">
+                         <div className="flex space-x-1">
+                           <button
+                             onClick={() => window.location.href = `/utilisateurs/${utilisateur.id}`}
+                             className="smt-btn-action smt-btn-action-primary"
+                             title="Voir les détails"
+                           >
+                             <EyeIcon className="h-4 w-4" />
+                           </button>
+                           <button
+                             onClick={() => window.location.href = `/utilisateurs/${utilisateur.id}/edit`}
+                             className="smt-btn-action smt-btn-action-secondary"
+                             title="Modifier"
+                           >
+                             <PencilIcon className="h-4 w-4" />
+                           </button>
+                           <button
+                             onClick={() => handleDelete(utilisateur.id)}
+                             className="smt-btn-action smt-btn-action-danger"
+                             title="Supprimer"
+                           >
+                             <TrashIcon className="h-4 w-4" />
+                           </button>
+                         </div>
+                       </td>
                     </tr>
                   ))}
                 </tbody>
@@ -278,7 +278,7 @@ export default function UtilisateursPage() {
                 }
               </p>
               {!searchTerm && roleFilter === 'all' && (
-                <Link href="/utilisateurs/nouveau" className="btn-primary">
+                                 <Link href="/utilisateurs/nouveau" className="smt-btn-primary">
                   <PlusIcon className="h-4 w-4 mr-2" />
                   Ajouter un utilisateur
                 </Link>
